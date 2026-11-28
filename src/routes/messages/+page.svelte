@@ -2,6 +2,8 @@
 	import { DateTime } from 'luxon';
 
 	import MaxWidthForm from '#lib/MaxWidthForm.svelte';
+	import { pb, pbAuth } from '#lib/pb.svelte.ts';
+	import type { MessagesRecord } from '#lib/pb.types.ts';
 	import SignInModal from '#lib/SignInModal.svelte';
 	import { resolve } from '$app/paths';
 
@@ -9,32 +11,73 @@
 	import ShareButton from './ShareButton.svelte';
 	import SmallCountdown from './SmallCountdown.svelte';
 
-	const IDX = {
-		AVAILABLE: 0,
-		UPCOMING: 1
+	type Message_t = MessagesRecord & {
+		dtAvailable: DateTime;
+		dtCreated: DateTime;
+		_isLocal: boolean;
 	};
 
-	const [available, upcoming] = $derived(
-		// prettier-ignore
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		(data.rows.map((row: any) => ({
-				...row,
-				created_at: DateTime.fromISO(row.created_at || '') as DateTime<true>,
-				available_at: DateTime.fromISO(row.available_at || '') as DateTime<true>
-			})) as Row_t[]).reduce(
-			(prev, row) => {
-				const ret = [[...prev[IDX.AVAILABLE]], [...prev[IDX.UPCOMING]]];
-				if (row.available_at.diffNow().as('milliseconds') < 0) {
-					ret[IDX.AVAILABLE].unshift(row);
-				} else {
-					ret[IDX.UPCOMING].push(row);
+	const messagesPromise = $derived.by(() => {
+		const _ = pbAuth.email;
+		return (async () => {
+			const list = await pb
+				.collection('messages')
+				.getFullList<MessagesRecord>()
+				.then((rows) => {
+					return rows.map(
+						(row) =>
+							({
+								...row,
+								dtAvailable: DateTime.fromSQL(row.available),
+								dtCreated: DateTime.fromSQL(row.created),
+								_isLocal: false
+							}) as Message_t
+					);
+				})
+				.catch(() => {
+					return [] as Message_t[];
+				});
+			if (window) {
+				const localIDs = (window.localStorage.getItem('messageIDs') ?? '').split(',');
+
+				const fetchLocalMessages: Promise<Message_t | null>[] = [];
+				for (const id of localIDs) {
+					if (!id) continue;
+
+					if (list.findIndex((el) => el.id === id) !== -1) {
+						continue;
+					}
+					fetchLocalMessages.push(
+						pb
+							.collection('messages')
+							.getOne<MessagesRecord>(id)
+							.then((rec) => {
+								return {
+									...rec,
+									dtAvailable: DateTime.fromSQL(rec.available),
+									dtCreated: DateTime.fromSQL(rec.created),
+									_isLocal: true
+								} as Message_t;
+							})
+							.catch((err) => {
+								// eslint-disable-next-line no-console
+								console.warn('could not fetch local message', err);
+								return null;
+							})
+					);
 				}
 
-				return ret;
-			},
-			[[], []] as Row_t[][]
-		)
-	);
+				const localMessages = await Promise.allSettled(fetchLocalMessages);
+				for (const lm of localMessages) {
+					if (lm.status === 'rejected') continue;
+					if (lm.value === null) continue;
+
+					list.push(lm.value);
+				}
+			}
+			return list;
+		})();
+	});
 </script>
 
 <svelte:head>
@@ -42,41 +85,65 @@
 </svelte:head>
 
 <MaxWidthForm>
-	{#if upcoming.length === 0 && available.length === 0}
-		<div class="flex w-full flex-col items-center lowercase">
-			<div>😦 No messages to display</div>
-			<div class="mt-4 flex justify-center gap-4">
-				<a href={resolve('/')} class="btn btn-primary bg-vibrant font-bold lowercase">
-					🔮 Save a message
-				</a>
-				<div class="w-auto"><SignInModal email={data.user?.email} /></div>
+	{#await messagesPromise}
+		<div class="text-center">Loading...</div>
+	{:then messages}
+		{const [available, upcoming] = $derived.by(() => {
+			const sorted = messages
+				.map((row) => ({
+					...row,
+					dtCreated: DateTime.fromSQL(row.created),
+					dtAvailable: DateTime.fromSQL(row.available)
+				}))
+				.sort((a, b) => a.dtAvailable.diff(b.dtAvailable).as('seconds'));
+			const _available = [] as Message_t[];
+			const _upcoming = [] as Message_t[];
+			for (const row of sorted) {
+				if (row.dtAvailable.diffNow().as('milliseconds') < 0) {
+					_available.unshift(row);
+				} else {
+					_upcoming.push(row);
+				}
+			}
+
+			return [_available, _upcoming];
+		})}
+		{#if upcoming.length === 0 && available.length === 0}
+			<div class="flex w-full flex-col items-center lowercase">
+				<div>😦 No messages to display</div>
+				<div class="mt-4 flex justify-center gap-4">
+					<a href={resolve('/')} class="btn btn-primary bg-vibrant font-bold lowercase">
+						🔮 Save a message
+					</a>
+					<div class="w-auto"><SignInModal email={pbAuth.email} /></div>
+				</div>
 			</div>
-		</div>
-	{:else}
-		<SignInModal email={data.user?.email} />
+		{:else}
+			<SignInModal email={pbAuth.email} />
 
-		<div class="divider my-2 lowercase">Upcoming</div>
-		{#each upcoming as row (row.id)}
-			{@render messageCard(row)}
-		{/each}
+			<div class="divider my-2 lowercase">Upcoming</div>
+			{#each upcoming as row (row.id)}
+				{@render messageCard(row)}
+			{/each}
 
-		<div class="divider mt-6 mb-2 lowercase">Available</div>
-		{#each available as row (row.id)}
-			{@render messageCard(row)}
-		{/each}
-	{/if}
+			<div class="divider mt-6 mb-2 lowercase">Available</div>
+			{#each available as row (row.id)}
+				{@render messageCard(row)}
+			{/each}
+		{/if}
+	{/await}
 </MaxWidthForm>
 
-{#snippet messageCard(row: Row_t)}
+{#snippet messageCard(row: Message_t)}
 	<div class="bg-base-200 rounded-box flex flex-col gap-2 p-4">
 		<div class="flex justify-between">
 			<div class="flex flex-col">
 				<div class="text-sm font-bold lowercase">Created</div>
-				<div class="lowercase">{row.created_at.toRelative()}</div>
+				<div class="lowercase">{row.dtCreated.toRelative()}</div>
 			</div>
 			<div class="flex flex-col items-end">
 				<div class="text-sm font-bold lowercase">Available</div>
-				<div class="lowercase"><SmallCountdown availableAt={row.available_at} /></div>
+				<div class="lowercase"><SmallCountdown availableAt={row.dtAvailable} /></div>
 			</div>
 		</div>
 		<div class="flex items-center justify-between">
@@ -91,7 +158,7 @@
 				<a
 					class={[
 						'btn btn-sm font-bold lowercase',
-						row.available_at.diffNow().as('milliseconds') < 0
+						row.dtAvailable.diffNow().as('milliseconds') < 0
 							? 'btn-primary bg-vibrant'
 							: 'btn-ghost'
 					]}

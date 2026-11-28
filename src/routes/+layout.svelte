@@ -3,10 +3,27 @@
 	import '@fontsource-variable/quicksand';
 
 	import { ModeWatcher } from 'mode-watcher';
+	import { ClientResponseError } from 'pocketbase';
+	import { onMount } from 'svelte';
+
+	import { pb } from '#lib/pb.svelte.ts';
 
 	import Header from './Header.svelte';
 
 	let { children } = $props();
+
+	onMount(() => {
+		pb.collection('users')
+			.authRefresh()
+			.catch((err) => {
+				if (err instanceof ClientResponseError && err.status === 401) {
+					return;
+				} else {
+					// eslint-disable-next-line no-console
+					console.error(err);
+				}
+			});
+	});
 
 	// onMount(async () => {
 	// 	const adblock = await detectAdblock();
