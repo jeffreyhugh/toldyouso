@@ -2,5 +2,46 @@
 title: Moving to PocketBase
 description: told-you.so migrated to PocketBase in respones to the recent Node.js and PostgreSQL vulnerabilities.
 author: Jeffrey Hugh
-date: 11/20/2026
+date: 11/30/2026
 ---
+
+<p class="lead">
+	Unfortunately, though not surprisingly, people have started pointing AI at open source projects with instructions to "find all vulnerabilities in this software; make no mistakes."
+	The outcome?
+	A flurry of vulnerabilities in the OSS we all rely on, and many maintainers struggling to keep up.
+</p>
+
+## v3
+
+In effort to reduce my attack surface, I've moved away from Supabase and server-side rendered webapp to a statically-rendered webapp served by PocketBase.
+This change has been a long time coming, but the Node.js and PostgreSQL CVEs were the spark that inspired me to get the migration going.
+
+## Welcome, PocketBase
+
+Supabase was way overkill for the scale of this project.
+I was never going to use the built-in image optimizer, or the vector database, and I had my own reverse proxy, so I basically needed to turn off the whole stack to use Supabase with minimal resources.
+Also, updating the stack sucked.
+It was legitimately easier to use `pg_dump` to copy data to a brand-new Supabase stack than trying to upgrade the existing stack.
+
+PocketBase, by comparison, is a walk in the park.
+Single executable, SQLite, no slop, installed as a Go dependency.
+Combine that with a static SPA, and the potential attack vector has moved from 7+ containers and a Node runtime to a single Go executable serving static HTML.
+
+Sure, PocketBase doesn't have HiGH aVaiLaBiLiTy out of the box, but neither does self-hosted Supabase (and it's not like told-you.so even needs HA).
+The migration to SQLite was also a bit tedious, but nothing too complicated.
+Any roadblocks I hit were drastically easier than trying to wrangle Supabase.
+
+## What's New
+
+- All messages, even v1 and v2, now have a "v3 ID," and all links redirect to the new v3 ID
+- v1-encrypted messages can now be decrypted client-side (as they used to be in v1)
+- There are no more anonymous sign-ins
+  - If you're not signed in and you make a message, the message ID will be saved to `localStorage`
+  - There's no way to associate `localStorage` messages with your account; you must sign in before creating your message if you want it saved to your account
+- As I mentioned in [the last blog post](/blog/ad-free), there are no more ads
+
+## About the Downtime
+
+This migration was supposed to take a couple of days, but the weekend I planned to sit down and write code was the same weekend my child was born by emergency C-section.
+Apologies to my users, but I'm sure you all agree that family comes first.
+Thankfully, everyone is doing well now.

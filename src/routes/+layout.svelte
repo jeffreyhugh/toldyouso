@@ -7,6 +7,8 @@
 	import { onMount } from 'svelte';
 
 	import { pb } from '#lib/pb.svelte.ts';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 
 	import Header from './Header.svelte';
 
@@ -22,6 +24,22 @@
 					// eslint-disable-next-line no-console
 					console.error(err);
 				}
+			});
+	});
+
+	onMount(() => {
+		const hash = page.url.hash;
+		const parts = hash.substring(1).split(':');
+		if (parts.length !== 2) {
+			return;
+		}
+
+		pb.collection('users')
+			.authWithOTP(parts[0], parts[1])
+			// eslint-disable-next-line no-console
+			.catch(console.error)
+			.finally(() => {
+				goto('#');
 			});
 	});
 

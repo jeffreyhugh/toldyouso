@@ -37,43 +37,42 @@
 				.catch(() => {
 					return [] as Message_t[];
 				});
-			if (window) {
-				const localIDs = (window.localStorage.getItem('messageIDs') ?? '').split(',');
 
-				const fetchLocalMessages: Promise<Message_t | null>[] = [];
-				for (const id of localIDs) {
-					if (!id) continue;
+			const localIDs = (window.localStorage.getItem('messageIDs') ?? '').split(',');
 
-					if (list.findIndex((el) => el.id === id) !== -1) {
-						continue;
-					}
-					fetchLocalMessages.push(
-						pb
-							.collection('messages')
-							.getOne<MessagesRecord>(id)
-							.then((rec) => {
-								return {
-									...rec,
-									dtAvailable: DateTime.fromSQL(rec.available),
-									dtCreated: DateTime.fromSQL(rec.created),
-									_isLocal: true
-								} as Message_t;
-							})
-							.catch((err) => {
-								// eslint-disable-next-line no-console
-								console.warn('could not fetch local message', err);
-								return null;
-							})
-					);
+			const fetchLocalMessages: Promise<Message_t | null>[] = [];
+			for (const id of localIDs) {
+				if (!id) continue;
+
+				if (list.findIndex((el) => el.id === id) !== -1) {
+					continue;
 				}
+				fetchLocalMessages.push(
+					pb
+						.collection('messages')
+						.getOne<MessagesRecord>(id)
+						.then((rec) => {
+							return {
+								...rec,
+								dtAvailable: DateTime.fromSQL(rec.available),
+								dtCreated: DateTime.fromSQL(rec.created),
+								_isLocal: true
+							} as Message_t;
+						})
+						.catch((err) => {
+							// eslint-disable-next-line no-console
+							console.warn('could not fetch local message', err);
+							return null;
+						})
+				);
+			}
 
-				const localMessages = await Promise.allSettled(fetchLocalMessages);
-				for (const lm of localMessages) {
-					if (lm.status === 'rejected') continue;
-					if (lm.value === null) continue;
+			const localMessages = await Promise.allSettled(fetchLocalMessages);
+			for (const lm of localMessages) {
+				if (lm.status === 'rejected') continue;
+				if (lm.value === null) continue;
 
-					list.push(lm.value);
-				}
+				list.push(lm.value);
 			}
 			return list;
 		})();
@@ -146,27 +145,31 @@
 				<div class="lowercase"><SmallCountdown availableAt={row.dtAvailable} /></div>
 			</div>
 		</div>
-		<div class="flex items-center justify-between">
-			<div class="text-xs lowercase">
-				{#if row.encrypted}
-					🔓 Encrypted
-				{/if}
-			</div>
-			<div class="flex justify-end gap-2">
-				<ShareButton id={row.id || ''} />
-				<CopyButton id={row.id || ''} />
-				<a
-					class={[
-						'btn btn-sm font-bold lowercase',
-						row.dtAvailable.diffNow().as('milliseconds') < 0
-							? 'btn-primary bg-vibrant'
-							: 'btn-ghost'
-					]}
-					href={resolve(`messages/${row.id}`)}
+		<div class="flex items-center justify-end gap-2">
+			{#if row.encrypted}
+				<div title="This message is encrypted with a password" class="cursor-help px-2 select-none">
+					🔒
+				</div>
+			{/if}
+			{#if !row._isLocal}
+				<div
+					title="This message is associated with your account"
+					class="cursor-help px-2 select-none"
 				>
-					💨 Go to message
-				</a>
-			</div>
+					☁️
+				</div>
+			{/if}
+			<ShareButton id={row.id || ''} />
+			<CopyButton id={row.id || ''} />
+			<a
+				class={[
+					'btn btn-sm font-bold lowercase',
+					row.dtAvailable.diffNow().as('milliseconds') < 0 ? 'btn-primary bg-vibrant' : 'btn-ghost'
+				]}
+				href={resolve(`messages/${row.id}`)}
+			>
+				💨 Go to message
+			</a>
 		</div>
 	</div>
 {/snippet}

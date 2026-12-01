@@ -47,6 +47,11 @@
 					owned_by: pbAuth.rec?.id ?? ''
 				} as MessagesRecord);
 
+				localStorage.setItem(
+					'messageIDs',
+					(localStorage.getItem('messageIDs') ?? '') + ',' + rec.id
+				);
+
 				goto(`/messages/${rec.id}`);
 			} catch (err) {
 				// eslint-disable-next-line no-console
@@ -149,8 +154,8 @@
 
 		{#if pbAuth.email == ''}
 			<div class="text-warning mt-4 text-sm font-bold lowercase">
-				⚠️ You may store this message as a guest, but you will not be able to associate it with your
-				account in the future
+				⚠️ You are not signed in. If you lose the link to your message, it cannot be recovered. Sign
+				in to dismiss this warning.
 			</div>
 		{/if}
 

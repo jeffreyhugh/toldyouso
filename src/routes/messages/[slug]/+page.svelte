@@ -25,13 +25,23 @@
 		// 	}
 		// }
 
-		// could not find by new ID; check v2 ID next
 		try {
-			const res = await pb.collection('messages').getFirstListItem<Message_t>(
-				pb.filter('id = {:slug} || legacy_v2_id = {:slug} || legacy_v1_slug = {:slug}', {
-					slug: params.slug
-				})
-			);
+			let v3ID = params.slug;
+			// v3 IDs are 15 chars long
+			if (params.slug.length !== 15) {
+				let collection = params.slug.length < 15 ? 'v1_to_v3' : 'v2_to_v3';
+				// v1
+				try {
+					const res = await pb.collection(collection).getOne(params.slug);
+					v3ID = res.v3;
+				} catch (err) {
+					if (err instanceof ClientResponseError && err.status === 404) {
+						return Promise.reject('not found');
+					}
+				}
+			}
+
+			const res = await pb.collection('messages').getOne<Message_t>(v3ID);
 			if (res.id !== params.slug) {
 				goto(`/messages/${res.id}`, {
 					state: {
@@ -130,7 +140,7 @@
 								<code class="leading-none select-all">
 									{message.sha256.substring(0, 32)}
 									<wbr />
-									{message.sha256?.substring(32)}
+									{message.sha256.substring(32)}
 								</code>
 							</div>
 						</td>
