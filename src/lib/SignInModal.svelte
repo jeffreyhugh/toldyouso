@@ -116,6 +116,7 @@
 						e.preventDefault();
 
 						pb.authStore.clear();
+						success = false;
 					}}
 				>
 					<button
