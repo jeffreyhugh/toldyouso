@@ -15,7 +15,7 @@ func main() {
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		// serves static files from the provided dir (if exists)
-		se.Router.GET("/{path...}", apis.Static(os.DirFS("../build"), true))
+		se.Router.GET("/{path...}", apis.Static(os.DirFS("./static"), true))
 
 		return se.Next()
 	})
