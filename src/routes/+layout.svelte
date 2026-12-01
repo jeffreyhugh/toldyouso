@@ -3,32 +3,54 @@
 	import '@fontsource-variable/quicksand';
 
 	import { ModeWatcher } from 'mode-watcher';
+	import { ClientResponseError } from 'pocketbase';
 	import { onMount } from 'svelte';
 
-	import { detectAdblock } from '#lib/detectAdblock.js';
+	import { pb } from '#lib/pb.svelte.ts';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 
-	// import { page } from '$app/state';
 	import Header from './Header.svelte';
 
 	let { children } = $props();
-	// let { session, supabase } = $derived(data);
-	// onMount(() => {
-	// 	const { data } = supabase.auth.onAuthStateChange((_, newSession) => {
-	// 		if (newSession?.expires_at !== session?.expires_at) {
-	// 			invalidate('supabase:auth');
-	// 		}
-	// 	});
-	// 	return () => data.subscription.unsubscribe();
-	// });
 
-	onMount(async () => {
-		const adblock = await detectAdblock();
-		umami.identify({
-			adblock,
-			noAdblock: adblock ? undefined : true,
-			yesAdblock: adblock ? true : undefined
-		});
+	onMount(() => {
+		pb.collection('users')
+			.authRefresh()
+			.catch((err) => {
+				if (err instanceof ClientResponseError && err.status === 401) {
+					return;
+				} else {
+					// eslint-disable-next-line no-console
+					console.error(err);
+				}
+			});
 	});
+
+	onMount(() => {
+		const hash = page.url.hash;
+		const parts = hash.substring(1).split(':');
+		if (parts.length !== 2) {
+			return;
+		}
+
+		pb.collection('users')
+			.authWithOTP(parts[0], parts[1])
+			// eslint-disable-next-line no-console
+			.catch(console.error)
+			.finally(() => {
+				goto('#');
+			});
+	});
+
+	// onMount(async () => {
+	// 	const adblock = await detectAdblock();
+	// 	umami.identify({
+	// 		adblock,
+	// 		noAdblock: adblock ? undefined : true,
+	// 		yesAdblock: adblock ? true : undefined
+	// 	});
+	// });
 
 	// $effect(() => {
 	// 	console.log(page.url.pathname);
@@ -36,11 +58,6 @@
 	// 		localStorage.setItem('visitedBlog', 'true');
 	// 	}
 	// });
-
-	let pausedModal: HTMLDialogElement;
-	onMount(() => {
-		pausedModal.showModal();
-	});
 </script>
 
 <svelte:head>
@@ -64,23 +81,3 @@
 	<Header />
 	{@render children()}
 </div>
-
-<dialog bind:this={pausedModal} class="modal">
-	<div class="modal-box bg-vibrant shadow-xl">
-		<h3 class="text-3xl leading-tight font-bold md:leading-snug">Update: November 15th, 2026</h3>
-		<p class="mt-2">
-			I&apos;m still working on hardening told-you.so. Hopefully, the new site will be up by
-			Wednesday (November 17th) evening.
-		</p>
-		<div class="divider"></div>
-		<div class="opacity-60 hover:opacity-100">
-			<h3 class="text-3xl leading-tight font-bold md:leading-snug">Update: November 11th, 2026</h3>
-			<p class="mt-2">
-				Due to the recent Node.js and PostgreSQL vulnerabilities, I am temporarily shutting down
-				told-you.so until I can secure my infrastructure.
-			</p>
-			<p class="mt-2">I expect normal operation by Sunday (November 15th) at the latest.</p>
-		</div>
-	</div>
-	<div class="modal-backdrop bg-black/50"></div>
-</dialog>

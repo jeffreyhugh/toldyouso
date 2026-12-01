@@ -1,0 +1,27 @@
+package main
+
+import (
+	"log"
+	"os"
+
+	"ganigeorgiev.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/jeffreyhugh/toldyouso/pocketbase/hooks"
+)
+
+func main() {
+	app := pocketbase.New()
+
+	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		// serves static files from the provided dir (if exists)
+		se.Router.GET("/{path...}", apis.Static(os.DirFS("./static"), true))
+
+		return se.Next()
+	})
+	app.OnRecordEnrich("messages").BindFunc(hooks.AddChecksum)
+
+	if err := app.Start(); err != nil {
+		log.Fatal(err)
+	}
+}
