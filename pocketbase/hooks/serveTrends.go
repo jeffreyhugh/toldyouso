@@ -12,12 +12,12 @@ const TRENDS_SEND = "https://trends.jh.ms/api/send"
 
 func GetTrends(e *core.RequestEvent) error {
 	req := gorequest.New().Get(TRENDS_SCRIPT)
-	resp, body, errs := req.EndBytes()
+	_, body, errs := req.EndBytes()
 	if len(errs) != 0 {
 		return errors.Join(errs...)
 	}
 
-	return e.Blob(200, resp.Header.Get("Content-Type"), body)
+	return e.Blob(200, "text/javascript", body)
 }
 
 func PostTrends(e *core.RequestEvent) error {
