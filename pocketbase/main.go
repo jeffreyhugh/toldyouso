@@ -14,8 +14,10 @@ func main() {
 	app := pocketbase.New()
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		// serves static files from the provided dir (if exists)
 		se.Router.GET("/{path...}", apis.Static(os.DirFS("./static"), true))
+
+		se.Router.GET("/trends", hooks.GetTrends)
+		se.Router.POST("/api/send", hooks.PostTrends)
 
 		return se.Next()
 	})
