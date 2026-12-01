@@ -78,7 +78,7 @@
 						<p class="mt-2 text-xs lowercase">
 							Used for authentication only -- no mailing lists, no marketing, no reselling
 						</p>
-						{#if dev || true}
+						{#if dev}
 							<button
 								class="btn mt-2 w-full font-bold lowercase"
 								onclick={async () => {
