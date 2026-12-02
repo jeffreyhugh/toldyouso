@@ -41,10 +41,6 @@
 		he'd like in accordance with these terms.
 	</p>
 	<p>
-		The author of this site runs ads supplied by Google AdSense. Outside the EU and within the EU if
-		you accept cookies, Google AdSense uses cookies to show you personalized ads.
-	</p>
-	<p>
 		For any questions about the site or these terms, please email
 		<a href="mailto:toldyouso@jh.ms" class="link">toldyouso@jh.ms.</a>
 	</p>
